@@ -1,0 +1,62 @@
+# AuditTrail Clinic — Atlassian Forge manifest template
+# Concept-only starting point. Replace the placeholder app.id and wire the
+# declared handlers/resources before running `forge deploy`.
+
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs22.x
+
+modules:
+  # Receives Jira issue update events and creates/refreshes a review signal.
+  # Keep the handler idempotent so repeated delivery does not duplicate work.
+  trigger:
+    - key: audittrail-jira-issue-updated
+      function: on-jira-issue-updated
+      events:
+        - avi:jira:updated:issue
+      filter:
+        expression: event.issue != null
+
+  # Jira-side review surface for opening the linked procedure trail.
+  jira:issuePanel:
+    - key: audittrail-jira-issue-panel
+      resource: audittrail-ui
+      resolver:
+        function: resolver
+      title: AuditTrail Clinic
+      icon: resource:audittrail-ui;mark.svg
+
+  # Confluence-side entry point for reviewing signals on a procedure page.
+  confluence:contentBylineItem:
+    - key: audittrail-confluence-content-byline
+      resource: audittrail-ui
+      resolver:
+        function: resolver
+      title: AuditTrail Clinic
+      icon: resource:audittrail-ui;mark.svg
+      tooltip: Review linked change signals
+      viewportContainer: popup
+
+functions:
+  - key: resolver
+    handler: src/index.handler
+  - key: on-jira-issue-updated
+    handler: src/index.onJiraIssueUpdated
+
+resources:
+  - key: audittrail-ui
+    path: static/audittrail-ui
+
+permissions:
+  scopes:
+    # Read Jira issue fields and event-related work-item context.
+    - read:jira-work
+    # Read the Confluence procedure page summaries/body needed for matching.
+    - read:confluence-content.all
+    # Persist link mappings, review signals, and review history when enabled.
+    - storage:app
+
+# No email provider is declared here. The current website's email is a
+# simulation only. Add a reviewed notification delivery approach separately
+# before sending real messages to procedure owners.
